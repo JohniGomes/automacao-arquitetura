@@ -168,7 +168,7 @@ async function present(p: any, method: Method): Promise<CheckoutResult> {
  * Cria a cobrança (pacote) ou a assinatura mensal (plano) no Asaas já com o método escolhido e devolve o que a tela
  * precisa mostrar: QR Code Pix ou o resultado do cartão. Os créditos só entram pelo webhook.
  */
-export async function createCheckout(u: User, id: string, method: Method, cpfCnpj: string, card?: CardInput, ip = "", cupomCodigo = "", ciclo: "mensal" | "anual" = "mensal"): Promise<CheckoutResult> {
+export async function createCheckout(u: User, id: string, method: Method, cpfCnpj: string, card?: CardInput, ip = "", cupomCodigo = "", ciclo: "mensal" | "anual" = "mensal", retry = true): Promise<CheckoutResult> {
   if (method !== "PIX" && method !== "CREDIT_CARD") throw new UserError("Forma de pagamento inválida.");
   if (ciclo === "anual" && method !== "PIX") throw new UserError("O plano anual é pago por Pix.");
   // quem já tem plano no ciclo anual não troca pela tela normal (a assinatura é só 1x por ano, sem a matemática de proporção)
@@ -236,6 +236,11 @@ export async function createCheckout(u: User, id: string, method: Method, cpfCnp
     const msg = (e as Error).message || "";
     if (e instanceof UserError) throw e;
     if (method === "CREDIT_CARD" && /invalid_creditCard|not authorized|n[ãa]o autorizad|recusad/i.test(msg)) throw new UserError("Cartão recusado. Confira os dados ou use outro cartão.");
+    // o cliente salvo no Asaas não existe mais lá (ex.: troca de conta/chave de API): esquece o id salvo e tenta de novo, uma vez
+    if (retry && /invalid_customer/i.test(msg)) {
+      await store.setPlan(u.id, { asaasCustomerId: null });
+      return createCheckout({ ...u, asaasCustomerId: undefined }, id, method, cpfCnpj, card, ip, cupomCodigo, ciclo, false);
+    }
     throw new Error(scrub(msg));
   }
 }
