@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
 import { billingEnabled, changeQuote } from "@/lib/billing";
 import { PACOTES, PLANOS } from "@/lib/costs";
-import { activePlan, precoPacote } from "@/lib/plans";
+import { activePlan, precoAnual, precoPacote } from "@/lib/plans";
 import { testePadrao } from "@/lib/cupom";
 import { getT } from "@/lib/i18n-server";
 import CheckoutForm from "./CheckoutForm";
@@ -30,6 +30,8 @@ export default async function Pagar({ searchParams }: { searchParams: Promise<{ 
       isPlan={!!plan}
       title={pack ? `${pack.creditos} ${t("créditos")} · ${t(pack.rotulo)}` : `${t("Plano")} ${t(plan!.nome)}`}
       price={pack ? precoPacote(pack.preco, u) : plan!.preco}
+      priceAnual={plan && !switching ? precoAnual(plan) : undefined}
+      creditosMes={plan?.creditosMes}
       detail={pack ? "" : `${plan!.creditosMes} ${t("créditos por mês")}`}
       needsDoc={!u.asaasCustomerId}
       blocked={blocked}

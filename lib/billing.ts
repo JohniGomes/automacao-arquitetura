@@ -3,7 +3,7 @@ import { env } from "./config";
 import { PACOTES, PLANOS } from "./costs";
 import type { User } from "./db";
 import { UserError } from "./errors";
-import { activePlan, FATOR_MINIMO_PACOTE, planById, precoPacote } from "./plans";
+import { activePlan, FATOR_MINIMO_PACOTE, planById, precoAnual, precoPacote } from "./plans";
 import { condicoesDoPlano, emTeste, expirarSobraDoTeste, motivoDesconto, MIN_COBRANCA } from "./cupom";
 import { sobraDoPlano } from "./planCredits";
 import { store } from "./store";
@@ -47,8 +47,8 @@ function splitRule() {
 }
 
 // ------------------------------------------------------------------ referência do pedido
-export type Ref = { userId: string; kind: "pacote" | "plano" | "troca"; item: string; /** pacote: valor cobrado, em centavos (inclui o desconto do plano na hora da compra); plano: valor do primeiro mês com cupom */ cents?: number; /** plano: código do cupom de desconto usado na assinatura */ cupom?: string };
-const encodeRef = (r: Ref) => `${r.userId}|${r.kind === "pacote" ? "pack" : r.kind === "troca" ? "up" : "plan"}|${r.item}${(r.kind === "pacote" || (r.kind === "plano" && r.cupom)) && r.cents ? `|${r.cents}` : ""}${r.kind === "plano" && r.cupom && r.cents ? `|${r.cupom}` : ""}`;
+export type Ref = { userId: string; kind: "pacote" | "plano" | "troca" | "planoAnual"; item: string; /** pacote: valor cobrado, em centavos (inclui o desconto do plano na hora da compra); plano: valor do primeiro mês com cupom */ cents?: number; /** plano: código do cupom de desconto usado na assinatura */ cupom?: string };
+const encodeRef = (r: Ref) => `${r.userId}|${r.kind === "pacote" ? "pack" : r.kind === "troca" ? "up" : r.kind === "planoAnual" ? "planano" : "plan"}|${r.item}${(r.kind === "pacote" || (r.kind === "plano" && r.cupom)) && r.cents ? `|${r.cents}` : ""}${r.kind === "plano" && r.cupom && r.cents ? `|${r.cupom}` : ""}`;
 export function parseRef(s: unknown): Ref | null {
   const [userId, kind, item, centsRaw, cupomRaw] = String(s || "").split("|");
   if (!userId || !item) return null;
@@ -66,12 +66,13 @@ export function parseRef(s: unknown): Ref | null {
     const ok = !!cupomRaw && /^[a-z0-9_-]{3,30}$/.test(cupomRaw) && Number.isInteger(cents) && cents >= MIN_COBRANCA * 100 && cents <= Math.round(planById(item)!.preco * 100);
     return { userId, kind: "plano", item, ...(ok ? { cents, cupom: cupomRaw } : {}) };
   }
+  if (kind === "planano" && planById(item)) return { userId, kind: "planoAnual", item };
   if (kind === "up" && planById(item)) return { userId, kind: "troca", item };
   return null;
 }
 // troca de plano: a cobrança é só a diferença proporcional (mínimo do cartão no Asaas: R$ 5)
 const MIN_CARD = 5;
-const priceOf = (r: Ref) => (r.kind === "pacote" ? (r.cents ? r.cents / 100 : PACOTES.find((p) => p.id === r.item)!.preco) : r.kind === "troca" ? MIN_CARD : r.cents ? r.cents / 100 : planById(r.item)!.preco);
+const priceOf = (r: Ref) => (r.kind === "pacote" ? (r.cents ? r.cents / 100 : PACOTES.find((p) => p.id === r.item)!.preco) : r.kind === "troca" ? MIN_CARD : r.kind === "planoAnual" ? precoAnual(planById(r.item)!) : r.cents ? r.cents / 100 : planById(r.item)!.preco);
 
 // ------------------------------------------------------------------ cliente e checkout
 /** Valida CPF ou CNPJ pelos dígitos verificadores. */
@@ -167,11 +168,14 @@ async function present(p: any, method: Method): Promise<CheckoutResult> {
  * Cria a cobrança (pacote) ou a assinatura mensal (plano) no Asaas já com o método escolhido e devolve o que a tela
  * precisa mostrar: QR Code Pix ou o resultado do cartão. Os créditos só entram pelo webhook.
  */
-export async function createCheckout(u: User, id: string, method: Method, cpfCnpj: string, card?: CardInput, ip = "", cupomCodigo = ""): Promise<CheckoutResult> {
+export async function createCheckout(u: User, id: string, method: Method, cpfCnpj: string, card?: CardInput, ip = "", cupomCodigo = "", ciclo: "mensal" | "anual" = "mensal"): Promise<CheckoutResult> {
   if (method !== "PIX" && method !== "CREDIT_CARD") throw new UserError("Forma de pagamento inválida.");
+  if (ciclo === "anual" && method !== "PIX") throw new UserError("O plano anual é pago por Pix.");
+  // quem já tem plano no ciclo anual não troca pela tela normal (a assinatura é só 1x por ano, sem a matemática de proporção)
+  if (planById(id) && activePlan(u) && u.planStatus !== "cancelado" && u.planCycle === "anual") throw new UserError("Seu plano é anual. Para trocar, cancele a renovação em Créditos e planos e assine o outro plano.");
   // quem já tem plano ativo troca de plano com valor proporcional (sem criar outra assinatura)
-  if (planById(id) && activePlan(u) && u.planStatus !== "cancelado" && u.asaasSubscriptionId && await emTeste(u)) throw new UserError("Você está no período grátis. Para trocar de plano, cancele a renovação em Créditos e planos e assine o outro plano.");
-  if (planById(id) && activePlan(u) && u.planStatus !== "cancelado" && u.asaasSubscriptionId) return changePlan(u, id, method, cpfCnpj, card, ip);
+  if (ciclo === "mensal" && planById(id) && activePlan(u) && u.planStatus !== "cancelado" && u.asaasSubscriptionId && await emTeste(u)) throw new UserError("Você está no período grátis. Para trocar de plano, cancele a renovação em Créditos e planos e assine o outro plano.");
+  if (ciclo === "mensal" && planById(id) && activePlan(u) && u.planStatus !== "cancelado" && u.asaasSubscriptionId) return changePlan(u, id, method, cpfCnpj, card, ip);
   if (method === "CREDIT_CARD") {
     const bad = card ? validateCard(card) : "Informe os dados do cartão.";
     if (bad) throw new UserError(bad);
@@ -180,8 +184,8 @@ export async function createCheckout(u: User, id: string, method: Method, cpfCnp
   const pack = PACOTES.find((p) => p.id === id);
   const plan = pack ? null : planById(id);
   if (!pack && !plan) throw new UserError("Item inválido.");
-  // a assinatura mensal só é cobrada no cartão: o Pix serve apenas para créditos avulsos
-  if (plan && method !== "CREDIT_CARD") throw new UserError("Planos são pagos somente no cartão de crédito.");
+  // a assinatura mensal só é cobrada no cartão: o Pix serve para créditos avulsos e para o plano anual
+  if (plan && ciclo === "mensal" && method !== "CREDIT_CARD") throw new UserError("Planos são pagos somente no cartão de crédito.");
   if (plan && activePlan(u) && u.planStatus !== "cancelado") throw new UserError("Você já tem uma assinatura ativa. Cancele a renovação do plano atual para contratar outro.");
   const customer = await ensureCustomer(u, cpfCnpj);
   // o titular do cartão informa o próprio CPF/CNPJ (o Asaas confere com o banco emissor)
@@ -199,6 +203,16 @@ export async function createCheckout(u: User, id: string, method: Method, cpfCnp
     }
     // assinatura anterior que não virou plano (cliente abriu e não pagou) ou já cancelada: remove, para nunca haver duas cobrando
     if (u.asaasSubscriptionId) await asaas(`/subscriptions/${encodeURIComponent(u.asaasSubscriptionId)}`, { method: "DELETE" }).catch(() => undefined);
+    // plano anual: cobrado uma vez por ano no Pix, sem teste grátis e sem cupom (preço fixo, pago agora)
+    if (ciclo === "anual") {
+      const ref: Ref = { userId: u.id, kind: "planoAnual", item: plan!.id };
+      const s = await asaas("/subscriptions", { method: "POST", body: {
+        customer, billingType: "PIX", value: precoAnual(plan!), nextDueDate: today(), cycle: "YEARLY", description: `ArqIA ${plan!.nome} — plano anual`,
+        externalReference: encodeRef(ref), split,
+      } });
+      await store.setPlan(u.id, { asaasSubscriptionId: s.id });
+      return await present(await firstPayment(s.id), "PIX");
+    }
     // período grátis (teste de 3 dias ou o do cupom de acesso) e cupom de desconto: o desconto vale em todas as mensalidades
     const cp = await condicoesDoPlano(u, plan!.id, cupomCodigo);
     const desconto = cp.coupon && cp.coupon.tipo !== "acesso" ? cp.coupon : null;
@@ -212,7 +226,7 @@ export async function createCheckout(u: User, id: string, method: Method, cpfCnp
     if (desconto) await store.grant(u.id, 0, motivoDesconto(desconto.code)).catch((e) => console.error("uso do cupom não registrado:", e?.message));
     if (cp.teste) {
       // o plano vale já, durante o período grátis (mais um dia de folga para o pagamento do fim do período ser confirmado)
-      await store.setPlan(u.id, { plan: plan!.id, planUntil: new Date(Date.now() + (cp.teste.dias + 1) * DAY).toISOString(), planStatus: "ativo", planNext: null, asaasSubscriptionId: s.id });
+      await store.setPlan(u.id, { plan: plan!.id, planUntil: new Date(Date.now() + (cp.teste.dias + 1) * DAY).toISOString(), planStatus: "ativo", planNext: null, planCycle: "mensal", asaasSubscriptionId: s.id });
       if (cp.teste.creditos > 0) await store.grant(u.id, cp.teste.creditos, cp.teste.motivo);
       return { kind: "trial", dueDate: due, dias: cp.teste.dias, creditos: cp.teste.creditos, valor: cp.precoFinal };
     }
@@ -379,11 +393,37 @@ async function applyPayment(pay: any) {
   }
   if (ref.kind === "troca") { await applyUpgrade(user, ref.item, paid); return; }
   const plan = planById(ref.item)!;
+  if (ref.kind === "planoAnual") {
+    const now = Date.now();
+    // renovação do mesmo plano soma ao que resta; troca (ou primeira assinatura) começa agora
+    const from = activePlan(user) && user.plan === plan.id && user.planCycle === "anual" && user.planUntil ? Math.max(now, new Date(user.planUntil).getTime()) : now;
+    await store.setPlan(user.id, {
+      plan: plan.id, planUntil: new Date(from + 370 * DAY).toISOString(), planStatus: "ativo", planNext: null, planCycle: "anual",
+      planProximoCredito: new Date(now + 30 * DAY).toISOString(), ...(pay.subscription ? { asaasSubscriptionId: String(pay.subscription) } : {}),
+    });
+    await grantMonthly(user.id, plan.id); // o primeiro mês do ciclo entra já; os seguintes entram aos poucos (grantMonthlyIfAnual)
+    return;
+  }
   const now = Date.now();
   // renovação do mesmo plano soma ao que resta; troca de plano começa agora
   const from = activePlan(user) && user.plan === plan.id && user.planUntil ? Math.max(now, new Date(user.planUntil).getTime()) : now;
-  await store.setPlan(user.id, { plan: plan.id, planUntil: new Date(from + 35 * DAY).toISOString(), planStatus: "ativo", planNext: null, ...(pay.subscription ? { asaasSubscriptionId: String(pay.subscription) } : {}) });
+  await store.setPlan(user.id, { plan: plan.id, planUntil: new Date(from + 35 * DAY).toISOString(), planStatus: "ativo", planNext: null, planCycle: "mensal", planProximoCredito: null, ...(pay.subscription ? { asaasSubscriptionId: String(pay.subscription) } : {}) });
   await grantMonthly(user.id, plan.id);
+}
+
+/**
+ * Plano anual (Pix, 1 cobrança por ano): os créditos do mês entram aos poucos, ao usuário usar o app — não tudo de uma vez.
+ * Não cumulativos, igual ao plano mensal (lazy, no padrão de lib/cupom.ts: só age quando o próximo crédito já venceu).
+ * Cobre até 12 meses perdidos de uma vez (ex.: servidor fora do ar por um tempo).
+ */
+export async function grantMonthlyIfAnual(u: User): Promise<User> {
+  if (u.planCycle !== "anual" || !u.planProximoCredito || !activePlan(u)) return u;
+  let prox = new Date(u.planProximoCredito).getTime();
+  if (!(prox <= Date.now())) return u;
+  const plano = activePlan(u)!;
+  for (let i = 0; i < 12 && prox <= Date.now(); i++) { await grantMonthly(u.id, plano.id); prox += 30 * DAY; }
+  await store.setPlan(u.id, { planProximoCredito: new Date(prox).toISOString() });
+  return (await store.getUser(u.id)) ?? u;
 }
 
 /** Reembolso ou chargeback: tira os créditos que ainda estiverem no saldo, ou encerra o plano. Uma vez só por pagamento. */
