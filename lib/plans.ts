@@ -46,6 +46,10 @@ export const precoPacote = (preco: number, u: Pick<User, "plan" | "planUntil">) 
 
 export const planById = (id?: string) => PLANOS.find((p) => p.id === id) ?? null;
 
+/** Plano anual: paga 10 meses, usa os 12 (2 meses de desconto). Cobrado uma vez por ano, só Pix (não tem teste grátis). */
+export const MESES_PLANO_ANUAL = 10;
+export const precoAnual = (p: (typeof PLANOS)[number]) => Math.round(p.preco * MESES_PLANO_ANUAL * 100) / 100;
+
 /** Plano vigente: existe e ainda não venceu (um plano cancelado vale até o fim do período pago). */
 export function activePlan(u: Pick<User, "plan" | "planUntil">) {
   if (!u.plan || !u.planUntil || new Date(u.planUntil).getTime() < Date.now()) return null;

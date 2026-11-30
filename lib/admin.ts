@@ -1,7 +1,7 @@
 import type { Coupon, Generation, User } from "./db";
 import { PLANOS } from "./costs";
 import { usosDoCupom } from "./cupom";
-import { activePlan } from "./plans";
+import { activePlan, precoAnual } from "./plans";
 import { store } from "./store";
 
 /** Quem pode abrir o painel de administração: e-mails em ADMIN_EMAILS (separados por vírgula). Sem a variável, ninguém. */
@@ -39,9 +39,12 @@ export async function dadosAdmin() {
   const pagaram = new Set(pagamentos.filter((p) => p.kind === "plano").map((p) => p.userId));
   const pagantes = comPlano.filter((u) => u.asaasSubscriptionId && pagaram.has(u.id));
   const emTeste = comPlano.filter((u) => u.asaasSubscriptionId && !pagaram.has(u.id));
+  // receita mensal de uma conta: mensal = preço do plano; anual (pago 1x/ano no Pix) = preço anual ÷ 12
+  const mrrDe = (u: User, p: (typeof PLANOS)[number]) => (u.planCycle === "anual" ? precoAnual(p) / 12 : p.preco);
   const porPlano = PLANOS.map((p) => {
     const ativas = pagantes.filter((u) => u.plan === p.id);
-    return { id: p.id, nome: p.nome, preco: p.preco, assinantes: ativas.length, renovando: ativas.filter((u) => u.planStatus !== "cancelado").length, mrr: ativas.filter((u) => u.planStatus !== "cancelado").length * p.preco };
+    const renovando = ativas.filter((u) => u.planStatus !== "cancelado");
+    return { id: p.id, nome: p.nome, preco: p.preco, assinantes: ativas.length, renovando: renovando.length, mrr: renovando.reduce((s, u) => s + mrrDe(u, p), 0) };
   });
   const mrr = porPlano.reduce((s, p) => s + p.mrr, 0);
   const emCupom = comPlano.filter((u) => !u.asaasSubscriptionId).length;

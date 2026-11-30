@@ -16,6 +16,7 @@ export async function POST(req: NextRequest) {
   if (!billingEnabled()) return NextResponse.json({ error: "A cobrança ainda não está ativa. Fale com o suporte para contratar." }, { status: 501, headers: NO_STORE });
   const b = await req.json().catch(() => ({}));
   const method = String(b.method || "") as Method;
+  const ciclo = b.ciclo === "anual" ? "anual" : "mensal";
   const ip = clientIp(req);
   // tentativas de cartão são limitadas: impede quem testa números de cartão em série
   const card = method === "CREDIT_CARD";
@@ -27,7 +28,7 @@ export async function POST(req: NextRequest) {
       holderName: String(c.holderName || ""), number: String(c.number || ""), expiryMonth: String(c.expiryMonth || ""), expiryYear: String(c.expiryYear || ""),
       ccv: String(c.ccv || ""), postalCode: String(c.postalCode || ""), addressNumber: String(c.addressNumber || ""), phone: String(c.phone || ""),
     } : undefined;
-    const out = await createCheckout(u, String(b.id || ""), method, String(b.cpfCnpj || ""), cardInput, ip, String(b.cupom || "").slice(0, 60));
+    const out = await createCheckout(u, String(b.id || ""), method, String(b.cpfCnpj || ""), cardInput, ip, String(b.cupom || "").slice(0, 60), ciclo);
     return NextResponse.json(out, { headers: NO_STORE });
   } catch (e: any) {
     if (e instanceof UserError) return NextResponse.json({ error: e.message }, { status: 400, headers: NO_STORE });

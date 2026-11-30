@@ -17,9 +17,16 @@ const maskExp = (s: string) => onlyDigits(s).slice(0, 4).replace(/^(\d{2})(\d)/,
 const EMPTY = { number: "", holderName: "", exp: "", ccv: "", postalCode: "", addressNumber: "", phone: "" };
 
 /** Troca de plano sem cartão: downgrade, manter o plano ou upgrade abaixo do mínimo de cobrança. */
-export default function CheckoutForm({ itemId, isPlan, title, price, detail, needsDoc, blocked, change, trialDias = 0, trialCreditos = 0, embedded = false, onDone, onBack }: { embedded?: boolean; onDone?: () => void; onBack?: () => void; trialDias?: number; trialCreditos?: number; itemId: string; isPlan: boolean; title: string; price: number; detail: string; needsDoc: boolean; blocked: string; change?: Change }) {
+export default function CheckoutForm({ itemId, isPlan, title, price, priceAnual, creditosMes, detail, needsDoc, blocked, change, trialDias = 0, trialCreditos = 0, embedded = false, onDone, onBack }: {
+  embedded?: boolean; onDone?: () => void; onBack?: () => void; trialDias?: number; trialCreditos?: number; itemId: string; isPlan: boolean; title: string; price: number;
+  /** plano pago uma vez por ano, só Pix (sem teste grátis); omitido = sem opção anual (ex.: créditos avulsos, troca de plano) */
+  priceAnual?: number; creditosMes?: number; detail: string; needsDoc: boolean; blocked: string; change?: Change;
+}) {
   const t = useT();
+  const [ciclo, setCiclo] = useState<"mensal" | "anual">("mensal");
+  const anualDisponivel = isPlan && !change && priceAnual != null;
   const [method, setMethod] = useState<Method>(isPlan ? "CREDIT_CARD" : "PIX");
+  const escolherCiclo = (c: "mensal" | "anual") => { setCiclo(c); if (c === "anual") setMethod("PIX"); else if (isPlan) setMethod("CREDIT_CARD"); };
   const [doc, setDoc] = useState("");
   const [card, setCard] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
@@ -33,8 +40,8 @@ export default function CheckoutForm({ itemId, isPlan, title, price, detail, nee
   const [cupomMsg, setCupomMsg] = useState("");
   const [cupomBusy, setCupomBusy] = useState(false);
   const eff = cupomOk ? cupomOk.precoFinal : price;
-  // período grátis: o teste de 3 dias (ou o do cupom de acesso); a cobrança só vem no fim dele
-  const teste = isPlan && !change ? (cupomOk ? cupomOk.teste : trialDias ? { dias: trialDias, creditos: trialCreditos } : null) : null;
+  // período grátis: o teste de 3 dias (ou o do cupom de acesso); a cobrança só vem no fim dele. O plano anual não tem teste nem cupom.
+  const teste = ciclo === "mensal" && isPlan && !change ? (cupomOk ? cupomOk.teste : trialDias ? { dias: trialDias, creditos: trialCreditos } : null) : null;
   const dataCobranca = teste ? new Date(Date.now() + teste.dias * 86_400_000).toLocaleDateString("pt-BR") : "";
   const stop = useRef(false);
   const needCard = method === "CREDIT_CARD" && (!change || (change.mode === "upgrade" && change.amount >= 5));
@@ -75,8 +82,8 @@ export default function CheckoutForm({ itemId, isPlan, title, price, detail, nee
   async function pay() {
     setErr(""); setBusy(true);
     const [mm, yy] = card.exp.split("/");
-    const body: Record<string, unknown> = { id: itemId, method, cpfCnpj: doc };
-    if (isPlan && cupomOk) body.cupom = cupom;
+    const body: Record<string, unknown> = { id: itemId, method, cpfCnpj: doc, ciclo };
+    if (isPlan && ciclo === "mensal" && cupomOk) body.cupom = cupom;
     if (needCard) body.card = { holderName: card.holderName, number: onlyDigits(card.number), expiryMonth: mm || "", expiryYear: yy ? `20${yy}` : "", ccv: card.ccv, postalCode: card.postalCode, addressNumber: card.addressNumber, phone: card.phone };
     try {
       const r = await fetch("/api/billing/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), cache: "no-store" });
@@ -121,6 +128,11 @@ export default function CheckoutForm({ itemId, isPlan, title, price, detail, nee
               {change.mode === "downgrade" && <p className="small muted">{t("Você continua no plano atual até")} {change.nextDue}. {t("A partir daí, o plano novo custa")} {brl(change.newPrice)} / {t("mês")}.</p>}
               {change.mode === "keep" && <p className="small muted">{t("Cancela a troca agendada e mantém o plano atual.")}</p>}
             </>
+          ) : ciclo === "anual" ? (
+            <>
+              <p className="paytotal">{brl(priceAnual!)}<span> / {t("ano")}</span></p>
+              <p className="small muted">{t("Pago uma vez por ano, por Pix.")} {creditosMes ? <>{t("Você recebe")} <b>{creditosMes.toLocaleString("pt-BR")} {t("créditos todo mês")}</b> {t("(não acumulam).")} </> : null}{t("Sem teste grátis nesse ciclo.")}</p>
+            </>
           ) : teste ? (
             <>
               <p className="paytotal">{brl(0)}<span> {t("hoje")}</span></p>
@@ -133,7 +145,8 @@ export default function CheckoutForm({ itemId, isPlan, title, price, detail, nee
               {cupomOk && <p className="small muted">{t("Cupom aplicado: mensalidade de")} {brl(eff)} ({t("era")} {brl(cupomOk.preco)}), {t("em todas as cobranças")}.</p>}
             </>
           )}
-          {isPlan && <p className="small muted">{t("A assinatura renova todo mês no mesmo cartão. Você pode cancelar a renovação quando quiser, em Créditos e planos.")}</p>}
+          {isPlan && ciclo === "anual" ? <p className="small muted">{t("A assinatura renova uma vez por ano, por Pix. Você pode cancelar quando quiser, em Créditos e planos.")}</p>
+            : isPlan ? <p className="small muted">{t("A assinatura renova todo mês no mesmo cartão. Você pode cancelar a renovação quando quiser, em Créditos e planos.")}</p> : null}
           <p className="small muted"><span aria-hidden="true">🔒 </span>{t("Pagamento seguro processado pelo Asaas. Os dados do cartão não são guardados pelo Croqui.")}</p>
         </div>
 
@@ -141,6 +154,14 @@ export default function CheckoutForm({ itemId, isPlan, title, price, detail, nee
           {blocked && <p className="alert err" role="alert">{blocked}</p>}
           {!res && (
             <>
+              {anualDisponivel && (
+                <div className="field"><label>{t("Pagamento")}</label>
+                  <div className="seg" role="group" aria-label={t("Ciclo de pagamento")}>
+                    <button type="button" className={ciclo === "mensal" ? "on" : ""} aria-pressed={ciclo === "mensal"} onClick={() => escolherCiclo("mensal")}>{t("Mensal")}</button>
+                    <button type="button" className={ciclo === "anual" ? "on" : ""} aria-pressed={ciclo === "anual"} onClick={() => escolherCiclo("anual")}>{t("Anual (Pix)")}</button>
+                  </div>
+                </div>
+              )}
               {!isPlan && (
                 <div className="field"><label>{t("Forma de pagamento")}</label>
                   <div className="seg" role="group" aria-label={t("Forma de pagamento")}>
@@ -149,8 +170,10 @@ export default function CheckoutForm({ itemId, isPlan, title, price, detail, nee
                   </div>
                 </div>
               )}
-              {isPlan && !change && <p className="small muted" style={{ marginTop: 0 }}>{t("Os planos são pagos somente no cartão de crédito.")}</p>}
-              {isPlan && !change && (
+              {isPlan && !change && (ciclo === "anual"
+                ? <p className="small muted" style={{ marginTop: 0 }}>{t("O plano anual é pago por Pix, uma vez por ano.")}</p>
+                : <p className="small muted" style={{ marginTop: 0 }}>{t("Os planos mensais são pagos somente no cartão de crédito.")}</p>)}
+              {isPlan && !change && ciclo === "mensal" && (
                 <div className="field"><label htmlFor="cupom">{t("Cupom de desconto")} <span className="small">({t("opcional")})</span></label>
                   <div className="row gap" style={{ flexWrap: "nowrap" }}>
                     <input id="cupom" autoCapitalize="characters" autoComplete="off" spellCheck={false} value={cupom} onChange={(e) => { setCupom(e.target.value); setCupomOk(null); setCupomMsg(""); }} />

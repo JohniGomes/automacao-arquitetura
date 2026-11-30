@@ -5,6 +5,7 @@ import { User } from "./db";
 import { env } from "./config";
 import { store } from "./store";
 import { expirarCupomSeVencido } from "./cupom";
+import { grantMonthlyIfAnual } from "./billing";
 
 const scrypt = promisify(crypto.scrypt) as (p: string, salt: string, len: number) => Promise<Buffer>;
 const sign = (v: string) => crypto.createHmac("sha256", env.sessionSecret).update(v).digest("hex");
@@ -38,6 +39,9 @@ export async function currentUser(): Promise<User | null> {
   const [id, exp, sig] = c.split(".");
   if (!id || !exp || !sig || !safeEq(sign(`${id}.${exp}`), sig) || Number(exp) < Date.now()) return null;
   const u = await store.getUser(id);
+  if (!u) return null;
   // plano de cupom vencido: tira o plano e expira os créditos do cupom que sobraram (só age quando já venceu)
-  return u ? expirarCupomSeVencido(u).catch(() => u) : null;
+  const u2 = await expirarCupomSeVencido(u).catch(() => u);
+  // plano anual: o crédito do mês entra aos poucos, só quando já venceu
+  return await grantMonthlyIfAnual(u2).catch(() => u2);
 }
