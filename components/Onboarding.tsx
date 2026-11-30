@@ -129,7 +129,7 @@ export default function Onboarding({ nome, plans, trialDias, trialCreditos, need
           </Reveal>
         )}
 
-        <p className="small muted ob-foot"><button type="button" className="ghost ob-link" onClick={() => abrirCro()}>{t("Falar com o Cro")}</button> · <a href="/app/suporte">{t("Suporte")}</a> · <button type="button" className="ghost ob-link" onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); location.href = "/"; }}>{t("Sair")}</button></p>
+        <p className="small muted ob-foot"><button type="button" className="ghost ob-link" onClick={() => abrirCro()}>{t("Falar com o Assistente Croqui")}</button> · <a href="/app/suporte">{t("Suporte")}</a> · <button type="button" className="ghost ob-link" onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); location.href = "/"; }}>{t("Sair")}</button></p>
       </div>
     </div>
   );

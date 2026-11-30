@@ -80,7 +80,8 @@ export default function ChatCro({ nome, creditos, limite }: { nome: string; cred
   }
 
   if (!aberto) return (
-    <button type="button" className="cro-fab" onClick={() => setAberto(true)} aria-label={t("Falar com o Cro")} title={t("Falar com o Cro")}>
+    <button type="button" className="cro-fab" onClick={() => setAberto(true)} aria-label={t("Falar com o Assistente Croqui")} title={t("Falar com o Assistente Croqui")}>
+      <span className="cro-fab-label">{t("Assistente Croqui")}</span>
       <Mascote size={66} humor={humorBase} />
     </button>
   );
@@ -88,10 +89,10 @@ export default function ChatCro({ nome, creditos, limite }: { nome: string; cred
   return (
     <>
       <div className="cro-scrim" onClick={() => setAberto(false)} />
-      <section className="cro-chat" role="dialog" aria-label={t("Chat com o Cro")}>
+      <section className="cro-chat" role="dialog" aria-label={t("Chat com o Assistente Croqui")}>
         <header className="cro-head">
           <Mascote size={44} humor={busy ? "pensando" : humorBase} animado={false} />
-          <div><strong>Cro</strong><span className="small muted">{t("Assistente do Croqui")}</span></div>
+          <div><strong>{t("Assistente Croqui")}</strong><span className="small muted">{t("Tira dúvidas sobre o Croqui")}</span></div>
           <button type="button" className="ghost cro-x" onClick={() => setAberto(false)} aria-label={t("Fechar")}>✕</button>
         </header>
         <div className="cro-msgs" role="log" aria-live="polite">
