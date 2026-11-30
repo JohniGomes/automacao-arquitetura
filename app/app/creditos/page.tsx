@@ -52,7 +52,7 @@ export default async function Creditos({ searchParams }: { searchParams: Promise
       {mostrarCupom && <CupomCode inicial={codigo} />}
       <div className="card"><h2>{t("Planos")}</h2>
         {!enabled && <p className="warn">{t("A cobrança online ainda não está ativa. Fale com o suporte para contratar.")}</p>}
-        <PlanPicker plans={PLANOS.map((p) => ({ ...p }))} enabled={enabled} current={plan?.id} trialDias={teste?.dias ?? 0} />
+        <PlanPicker plans={PLANOS.map((p) => ({ ...p }))} enabled={enabled} current={plan?.id} planoDeCupom={planoDeCupom} trialDias={teste?.dias ?? 0} />
         <p className="small muted">{t("Créditos não cumulativos")}</p>
       </div>
       <div className="card"><h2>{t("Créditos avulsos")}</h2>
