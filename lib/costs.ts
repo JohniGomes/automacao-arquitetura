@@ -25,11 +25,11 @@ export const PACOTES = [
 
 /** Assinaturas mensais (não há plano anual). Os créditos do mês não acumulam: na renovação o que sobrou expira (lib/planCredits.ts). */
 export const PLANOS = [
-  { id: "essencial", nome: "Essencial", preco: 49.9, creditosMes: 500, destaque: false,
+  { id: "essencial", nome: "Essencial", preco: 39.9, creditosMes: 500, destaque: false,
     itens: ["3 projetos ativos", "Histórico de 30 dias", "Fila normal", "Mapa de situação até 600 m, vista aérea com 5 lugares", "2 gerações ao mesmo tempo", "Suporte por e-mail"] },
-  { id: "profissional", nome: "Profissional", preco: 89.9, creditosMes: 1000, destaque: true,
+  { id: "profissional", nome: "Profissional", preco: 59.9, creditosMes: 1000, destaque: true,
     itens: ["Tudo do Essencial", "Projetos ilimitados, histórico de 12 meses e fila prioritária", "Render em 2K, download sem marca d'água e licença de uso comercial", "1 link de apresentação para o cliente", "15% de desconto em créditos avulsos", "3 gerações ao mesmo tempo", "Suporte por e-mail"] },
-  { id: "max", nome: "Max", preco: 129.9, creditosMes: 1500, destaque: false,
+  { id: "max", nome: "Max", preco: 89.9, creditosMes: 1500, destaque: false,
     itens: ["Tudo do Profissional, e mais:", "Menor preço por crédito entre os planos", "Mapa de situação até 1 km, vista aérea com 9 lugares e prancha em SVG vetorial", "Logo e nome do escritório na prancha", "Mapa de situação em DXF para AutoCAD (UTM SIRGAS 2000)", "Responsável técnico, registro (CAU ou CREA) e cor própria na prancha", "Links de apresentação ilimitados", "25% de desconto em créditos avulsos", "5 gerações ao mesmo tempo", "Suporte prioritário por WhatsApp", "Acesso antecipado às ferramentas novas"] },
 ] as const;
 
