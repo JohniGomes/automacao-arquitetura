@@ -43,7 +43,9 @@ export async function GET(req: NextRequest) {
     if (!info.email || info.email_verified !== true || !info.sub) return fail("Google não devolveu e-mail verificado");
     const email = String(info.email).toLowerCase();
     let u = await store.getUserByEmail(email);
+    let novo = false;
     if (!u) {
+      novo = true;
       // conta nova só nasce com o aceite dos Termos e da Política de Privacidade
       if (aceiteFlag !== "1") return back("/cadastro?erro=aceite");
       u = await store.createUser({ email, name: info.name || email, googleId: info.sub, termsAcceptedAt: new Date().toISOString(), termsVersion: LEGAL_VERSION, emailVerifiedAt: new Date().toISOString() });
@@ -61,7 +63,7 @@ export async function GET(req: NextRequest) {
       }
     }
     await startSession(u.id);
-    return back("/app");
+    return back(novo ? "/app?novo=1" : "/app");
   } catch (e) {
     console.error("google callback:", (e as Error)?.message);
     return fail("exceção", (e as Error)?.message);

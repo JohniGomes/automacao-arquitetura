@@ -7,6 +7,7 @@ import { activePlan, precoPacote, rulesOf } from "@/lib/plans";
 import { billingEnabled } from "@/lib/billing";
 import { getLang, getT } from "@/lib/i18n-server";
 import BuyButton from "./BuyButton";
+import TrackView from "@/components/TrackView";
 import CancelPlan from "./CancelPlan";
 import PlanPicker from "./PlanPicker";
 import CupomCode from "./CupomCode";
@@ -31,6 +32,7 @@ export default async function Creditos({ searchParams }: { searchParams: Promise
   const until = u.planUntil ? new Date(u.planUntil).toLocaleDateString(lang === "en" ? "en-US" : "pt-BR") : "";
   return (
     <>
+      <TrackView name="ViewContent" params={{ content_name: "planos", content_category: "pricing" }} once="planos" />
       <h1>{t("Créditos e planos")}</h1>
       {pagamento === "ok" && <p className="warn" role="status">{t("Pagamento enviado. Os créditos aparecem aqui assim que o pagamento for confirmado (Pix e cartão costumam levar segundos).")}</p>}
       <div className="card"><div className="row" style={{ alignItems: "flex-start", flexWrap: "nowrap" }}><div style={{ minWidth: 0 }}><h2>{t("Saldo")}: <Numero valor={u.credits} duracao={1.2} /> {t("créditos")}</h2>

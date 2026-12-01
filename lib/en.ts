@@ -1,5 +1,11 @@
 /** Dicionário pt → en. A chave é o texto em português usado no código. Chaves com {nome} funcionam como padrões. */
 export const EN: Record<string, string> = {
+  // ---- cookies de medição
+  "Cookies de medição": "Measurement cookies",
+  "Usamos cookies para medir o uso do site e dos anúncios. Você decide.": "We use cookies to measure site and ad usage. You decide.",
+  "Saiba mais": "Learn more",
+  "Só os essenciais": "Essential only",
+  "Aceitar": "Accept",
   // ---- menu, conta e navegação
   "Principal": "Main",
   "do modelo ao render": "from model to render",
@@ -1110,7 +1116,9 @@ export const EN: Record<string, string> = {
   "Créditos do cupom expirados": "Coupon credits expired",
   "Os créditos do cupom expiram junto com o plano. Para continuar, assine um plano.": "Coupon credits expire with the plan. To keep going, subscribe to a plan.",
   "Administração": "Administration",
-  "Cupons de desconto": "Discount coupons",  "dias": "days",  "Os avisos ainda não estão configurados no servidor.": "Alerts are not set up on the server yet.",
+  "Cupons de desconto": "Discount coupons",
+  "dias": "days",
+  "Os avisos ainda não estão configurados no servidor.": "Alerts are not set up on the server yet.",
   "Este navegador não permite avisos. Tente pelo Chrome ou instale o Croqui na Tela de Início.": "This browser does not allow alerts. Try Chrome or install Croqui on the Home Screen.",
   "Avisos": "Alerts",
   "Ativar avisos neste aparelho": "Turn on alerts on this device",
