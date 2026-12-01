@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { track } from "@/lib/track";
 import { useT } from "@/components/I18nProvider";
 
 type Method = "PIX" | "CREDIT_CARD";
@@ -61,6 +62,8 @@ export default function CheckoutForm({ itemId, isPlan, title, price, priceAnual,
     setCupomBusy(false);
   }
 
+  useEffect(() => { track("InitiateCheckout", { value: price, currency: "BRL", content_name: title }, `ic-${itemId}`); }, [itemId, price, title]);
+
   // depois do pagamento a tela pergunta ao servidor (que recebe o webhook do Asaas) se já foi confirmado
   useEffect(() => {
     if (!res || paid || !("paymentId" in res)) return;
@@ -71,7 +74,7 @@ export default function CheckoutForm({ itemId, isPlan, title, price, priceAnual,
       if (stop.current) return;
       try {
         const j = await fetch(`/api/billing/status?paymentId=${encodeURIComponent(paymentId)}`, { cache: "no-store" }).then((r) => r.json());
-        if (j.paid) { setPaid(true); window.dispatchEvent(new Event("credits-changed")); return; }
+        if (j.paid) { setPaid(true); track(isPlan ? "Subscribe" : "Purchase", { value: price, currency: "BRL", content_name: title }, `pay-${paymentId}`); window.dispatchEvent(new Event("credits-changed")); return; }
       } catch { /* tenta de novo */ }
       if (++tries < 300) setTimeout(tick, tries < 20 ? 3000 : 6000);
     };
@@ -91,6 +94,7 @@ export default function CheckoutForm({ itemId, isPlan, title, price, priceAnual,
       if (!r.ok) { setErr(j.error || "Não foi possível iniciar o pagamento."); setBusy(false); return; }
       setCard(EMPTY); // os dados do cartão não ficam na memória da tela
       setRes(j);
+      if (j.kind === "trial") track("StartTrial", { value: Number(j.valor) || price, currency: "BRL", predicted_ltv: (Number(j.valor) || price) * 6, content_name: title }, `trial-${itemId}`);
     } catch {
       setErr("Sem conexão. Verifique a internet e tente de novo.");
     }

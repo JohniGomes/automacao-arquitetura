@@ -56,7 +56,7 @@ function Portuguese() {
       <p>Alguns provedores podem processar dados fora do Brasil. Nesses casos, buscamos que a transferência ocorra com as garantias previstas na LGPD.</p>
 
       <h2>6. Cookies</h2>
-      <p>Usamos apenas cookies essenciais: o de sessão, que mantém você conectado, e os de preferência de idioma e de tema. Não usamos cookies de publicidade.</p>
+      <p>Usamos cookies essenciais: o de sessão, que mantém você conectado, e os de preferência de idioma e de tema. Com o seu consentimento (aviso na primeira visita), usamos também cookies de medição do Meta (Facebook/Instagram) e do Google Analytics, para entender o uso do site e medir o resultado dos nossos anúncios; esses provedores podem receber dados como página visitada, dispositivo e eventos como cadastro e início de teste. Você pode recusar sem perder nenhuma função do Croqui, e pode mudar de ideia apagando os dados do site no navegador.</p>
 
       <h2>7. Armazenamento e retenção</h2>
       <p>Mantemos os dados enquanto sua conta estiver ativa e pelo tempo necessário para cumprir obrigações legais e resolver disputas. Registros de pagamento podem ser mantidos pelo prazo exigido pela legislação fiscal. Você pode pedir a exclusão da conta e do conteúdo associado, ressalvados os dados que devamos guardar por lei.</p>
@@ -117,7 +117,7 @@ function English() {
       <p>Some providers may process data outside Brazil. In these cases, we seek to ensure the transfer takes place with the safeguards provided by the LGPD.</p>
 
       <h2>6. Cookies</h2>
-      <p>We use only essential cookies: the session cookie, which keeps you signed in, and the language and theme preference cookies. We do not use advertising cookies.</p>
+      <p>We use essential cookies: the session cookie, which keeps you signed in, and the language and theme preference cookies. With your consent (notice on your first visit), we also use measurement cookies from Meta (Facebook/Instagram) and Google Analytics to understand how the site is used and to measure our ads; these providers may receive data such as the page visited, device and events such as sign-up and trial start. You can decline without losing any Croqui feature, and change your mind by clearing the site data in your browser.</p>
 
       <h2>7. Storage and retention</h2>
       <p>We keep data while your account is active and for as long as needed to meet legal obligations and resolve disputes. Payment records may be kept for the period required by tax law. You can request deletion of your account and associated content, except for data we must keep by law.</p>
